@@ -4,1032 +4,801 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Handlog | 武蔵小杉隊</title>
-  <!-- Tailwind CSS -->
+  <title>Handlog | 武蔵小杉隊 手かざし実践トラッカー</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts (Inter & Noto Sans JP) -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0f7f4',
+              100: '#dcece5',
+              200: '#bad9cc',
+              500: '#2d7a64',
+              600: '#236351',
+              700: '#1c4f41'
+            }
+          }
+        }
+      }
+    };
+  </script>
   <style>
-    body {
-      font-family: 'Inter', 'Noto Sans JP', sans-serif;
-      background-color: #F9FAF8;
-      color: #2D3732;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .bg-sage { background-color: #5C7C6B; }
-    .bg-sage-light { background-color: #E8F0EB; }
-    .text-sage { color: #5C7C6B; }
-    .border-sage { border-color: #C7D7CE; }
-    .bg-gold { background-color: #C5A059; }
-    .bg-gold-light { background-color: #F5EEDB; }
-    .text-gold { color: #9E7C38; }
-    .border-gold { border-color: #E6D5B2; }
-    button:active {
-      transform: scale(0.98);
-    }
+    body { -webkit-tap-highlight-color: transparent; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
 
-  <!-- スマホ向け：画面上部グローバルエラーバナー（F12不要） -->
-  <div id="globalErrorBanner" class="hidden fixed top-0 left-0 right-0 z-[100] bg-red-600 text-white text-xs px-4 py-3 flex items-start justify-between gap-2 shadow-lg">
-    <span id="globalErrorText" class="break-all leading-relaxed"></span>
-    <button id="closeGlobalErrorBtn" type="button" class="shrink-0 px-2.5 py-0.5 bg-white/20 hover:bg-white/30 rounded-lg font-bold">&times;</button>
+  <!-- エラー通知バナー -->
+  <div id="errorBanner" class="hidden bg-red-600 text-white text-xs sm:text-sm px-4 py-2.5 text-center font-medium sticky top-0 z-50 shadow-sm">
+    <span id="errorBannerText"></span>
   </div>
 
-  <!-- トースト通知 -->
-  <div id="toast" class="fixed bottom-5 right-5 left-5 sm:left-auto z-50 hidden px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white bg-[#5C7C6B] transition-all text-center sm:text-left"></div>
-
-  <!-- 認証画面（名前 ＋ 4桁パスワード） -->
-  <div id="authScreen" class="flex-1 flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-white rounded-2xl shadow-sm border border-[#E2E8E4] p-7">
-      <div class="text-center mb-6">
-        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-sage-light text-sage mb-3 border border-sage/40">
-          <!-- 手のひら（オープンパーム）SVGロゴ -->
-          <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-label="手のひらロゴ">
-            <path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v0"/>
-            <path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/>
-            <path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/>
-            <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
-          </svg>
-        </div>
-        <h1 class="text-2xl font-bold tracking-tight text-[#2D3732]">Handlog</h1>
-        <p class="text-sm text-[#6B7A72] mt-1">武蔵小杉隊 手かざし実践トラッカー</p>
-      </div>
-
-      <!-- タブ切り替え -->
-      <div class="flex rounded-xl bg-[#F1F5F2] p-1 mb-5">
-        <button id="tabLogin" type="button" class="flex-1 py-2.5 text-sm font-medium rounded-lg bg-white text-[#2D3732] shadow-sm transition">ログイン</button>
-        <button id="tabRegister" type="button" class="flex-1 py-2.5 text-sm font-medium rounded-lg text-[#6B7A72] hover:text-[#2D3732] transition">メンバー新規登録</button>
-      </div>
-
-      <div id="authError" class="hidden mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs leading-relaxed break-all"></div>
-
-      <!-- ログインフォーム（novalidate） -->
-      <form id="loginForm" class="space-y-4" novalidate>
-        <div>
-          <label for="loginName" class="block text-xs font-medium text-[#526059] mb-1">お名前</label>
-          <input id="loginName" type="text" placeholder="例：テスト" autocomplete="username"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-[#D4DFD8] focus:outline-none focus:ring-2 focus:ring-[#5C7C6B]/40 focus:border-[#5C7C6B] text-base sm:text-sm" />
+  <!-- ヘッダー -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-md mx-auto px-4 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-lg bg-brand-500 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+          ✋
         </div>
         <div>
-          <label for="loginPassword" class="block text-xs font-medium text-[#526059] mb-1">パスワード（数字4桁・全角自動変換）</label>
-          <input id="loginPassword" type="password" inputmode="numeric" maxlength="4" placeholder="例：1234" autocomplete="current-password"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-[#D4DFD8] focus:outline-none focus:ring-2 focus:ring-[#5C7C6B]/40 focus:border-[#5C7C6B] text-base sm:text-sm tracking-widest" />
+          <h1 class="font-bold text-base leading-tight text-slate-900">Handlog</h1>
+          <p class="text-[10px] text-slate-500 leading-none">武蔵小杉隊</p>
         </div>
-        <button id="loginSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-sage hover:opacity-95 text-white font-semibold text-sm transition shadow-sm">
-          ログイン
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="syncBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800">
+          <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+          <span id="syncText">接続確認中</span>
+        </span>
+        <button id="logoutBtn" type="button" class="hidden text-xs text-slate-500 hover:text-slate-800 px-2 py-1 rounded border border-slate-200 bg-slate-50">
+          ログアウト
         </button>
-      </form>
-
-      <!-- 動作確認用テストアカウント自動入力 -->
-      <div id="quickHint" class="mt-4 p-3 rounded-xl bg-[#F4F8F5] border border-[#DDE7E0] text-xs text-[#526059]">
-        <div class="flex items-center justify-between gap-2">
-          <span>動作確認用：<strong>テスト</strong> / <strong>1234</strong></span>
-          <button id="fillTestBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white border border-sage text-sage font-semibold hover:bg-sage-light transition">
-            自動入力
-          </button>
-        </div>
       </div>
-
-      <!-- 新規登録フォーム（メンバー専用・novalidate） -->
-      <form id="registerForm" class="hidden space-y-4" novalidate>
-        <div class="p-3 rounded-xl bg-sage-light/70 border border-sage text-xs text-[#43594D]">
-          ※ 新規登録は<strong>メンバー専用</strong>です（管理者1名固定）。
-        </div>
-        <div>
-          <label for="regName" class="block text-xs font-medium text-[#526059] mb-1">お名前（表示名）</label>
-          <input id="regName" type="text" placeholder="例：山田 太郎"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-[#D4DFD8] focus:outline-none focus:ring-2 focus:ring-[#5C7C6B]/40 focus:border-[#5C7C6B] text-base sm:text-sm" />
-        </div>
-        <div>
-          <label for="regPassword" class="block text-xs font-medium text-[#526059] mb-1">パスワード（半角数字4桁）</label>
-          <input id="regPassword" type="password" inputmode="numeric" maxlength="4" placeholder="例：5678"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-[#D4DFD8] focus:outline-none focus:ring-2 focus:ring-[#5C7C6B]/40 focus:border-[#5C7C6B] text-base sm:text-sm tracking-widest" />
-        </div>
-        <button id="registerSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-sage hover:opacity-95 text-white font-semibold text-sm transition shadow-sm">
-          メンバー登録して始める
-        </button>
-      </form>
     </div>
-  </div>
+  </header>
 
-  <!-- メインアプリケーション画面 -->
-  <div id="appScreen" class="hidden flex-1 flex flex-col">
-    <!-- ヘッダー -->
-    <header class="bg-white border-b border-[#E2E8E4] sticky top-0 z-30">
-      <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-sage-light text-sage flex items-center justify-center border border-sage/30 shrink-0">
-            <!-- 手のひら（オープンパーム）SVGロゴ -->
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="手のひらロゴ">
-              <path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v0"/>
-              <path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/>
-              <path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/>
-              <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
-            </svg>
+  <!-- メインコンテンツ -->
+  <main class="flex-1 max-w-md w-full mx-auto px-4 py-4 pb-24">
+
+    <!-- ログイン／新規登録画面 -->
+    <section id="authSection" class="space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="text-center mb-5">
+          <div class="w-12 h-12 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center text-2xl mx-auto mb-2">
+            ✋
+          </div>
+          <h2 class="text-lg font-bold text-slate-900">武蔵小杉隊 Handlog</h2>
+          <p class="text-xs text-slate-500 mt-1">お名前と4桁の数字でログイン・登録できます</p>
+        </div>
+
+        <div class="flex rounded-xl bg-slate-100 p-1 mb-4 text-xs font-medium">
+          <button id="tabLogin" type="button" class="flex-1 py-2 rounded-lg bg-white text-slate-900 shadow-sm transition">ログイン</button>
+          <button id="tabRegister" type="button" class="flex-1 py-2 rounded-lg text-slate-500 transition">はじめて登録</button>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label for="authName" class="block text-xs font-medium text-slate-700 mb-1">お名前</label>
+            <input id="authName" type="text" placeholder="例：山田太郎" autocomplete="name"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
           </div>
           <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-base font-bold leading-tight text-[#2D3732]">Handlog</h1>
-              <span id="syncStatusBadge" class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-sage-light text-sage font-medium">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#5C7C6B] animate-pulse"></span>
-                接続中
-              </span>
+            <label for="authPin" class="block text-xs font-medium text-slate-700 mb-1">パスワード（半角数字4桁）</label>
+            <input id="authPin" type="text" inputmode="numeric" maxlength="4" placeholder="例：1234"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
+          </div>
+
+          <p id="authError" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+
+          <button id="authSubmitBtn" type="button"
+            class="w-full py-3 rounded-xl bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white font-bold text-sm shadow-sm transition">
+            ログインする
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-brand-50 border border-brand-100 rounded-2xl p-4 text-xs text-slate-600 space-y-1">
+        <p class="font-bold text-brand-700">年間目標：2,000名</p>
+        <p>全員の記録がリアルタイムに「武蔵小杉隊」の合計として集計されます。スマホのホーム画面に追加してご利用ください。</p>
+      </div>
+    </section>
+
+    <!-- アプリ本体 -->
+    <section id="appSection" class="hidden space-y-4">
+
+      <!-- 年間目標進捗カード -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-end justify-between mb-2">
+          <div>
+            <p class="text-[11px] font-medium text-slate-500">武蔵小杉隊 年間累計</p>
+            <div class="flex items-baseline gap-1">
+              <span id="teamYearTotal" class="text-3xl font-extrabold text-slate-900 tabular-nums">0</span>
+              <span class="text-xs text-slate-500 font-medium">/ 2,000名</span>
             </div>
-            <p class="text-[11px] text-[#6B7A72]">武蔵小杉隊</p>
+          </div>
+          <div class="text-right">
+            <span id="teamYearPercent" class="inline-block px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 text-xs font-bold tabular-nums">0.0%</span>
+            <p class="text-[11px] text-slate-500 mt-1">今月の武蔵小杉隊合計：<strong id="teamMonthTotal" class="text-slate-800 tabular-nums">0</strong>名</p>
           </div>
         </div>
-        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-          <div class="text-right">
-            <p id="currentUserName" class="text-xs sm:text-sm font-semibold text-[#2D3732]">-</p>
-            <span id="currentUserBadge" class="inline-block text-[10px] px-2 py-0.5 rounded-full bg-sage-light text-sage font-medium">メンバー</span>
-          </div>
-          <button id="logoutBtn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#D4DFD8] text-xs font-medium text-[#526059] hover:bg-[#F1F5F2] transition">
-            ログアウト
-          </button>
+        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+          <div id="teamProgressBar" class="h-full bg-brand-500 rounded-full transition-all duration-500" style="width: 0%;"></div>
         </div>
       </div>
 
       <!-- ナビゲーションタブ -->
-      <div class="max-w-5xl mx-auto px-4 flex gap-1 border-t border-[#F0F4F1] overflow-x-auto">
-        <button id="navCalendar" type="button" class="py-2.5 px-3 sm:px-4 text-sm font-semibold border-b-2 border-[#5C7C6B] text-[#5C7C6B] whitespace-nowrap transition">
-          カレンダー記録
-        </button>
-        <button id="navGroup" type="button" class="py-2.5 px-3 sm:px-4 text-sm font-semibold border-b-2 border-transparent text-[#6B7A72] hover:text-[#2D3732] whitespace-nowrap transition">
-          みんなの合計
-        </button>
-        <button id="navAdmin" type="button" class="hidden py-2.5 px-3 sm:px-4 text-sm font-semibold border-b-2 border-transparent text-[#6B7A72] hover:text-[#2D3732] whitespace-nowrap transition">
-          管理者画面
-        </button>
+      <div class="grid grid-cols-3 gap-1 bg-slate-200/70 p-1 rounded-xl text-xs font-semibold">
+        <button id="navCalendar" type="button" class="py-2 rounded-lg bg-white text-slate-900 shadow-sm">カレンダー</button>
+        <button id="navSummary" type="button" class="py-2 rounded-lg text-slate-600">みんなの合計</button>
+        <button id="navAdmin" type="button" class="hidden py-2 rounded-lg text-slate-600">管理者画面</button>
       </div>
-    </header>
 
-    <main class="max-w-5xl w-full mx-auto px-4 py-5 space-y-5 flex-1">
-      <!-- 年間目標進捗カード -->
-      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div class="bg-white rounded-2xl border border-[#E2E8E4] p-4 shadow-sm sm:col-span-2">
-          <div class="flex items-end justify-between mb-2">
-            <div>
-              <p class="text-xs font-medium text-[#6B7A72]">年間目標（2,000名）達成状況</p>
-              <p class="text-2xl font-bold text-[#2D3732] mt-0.5">
-                <span id="statAnnualTotal">0</span> <span class="text-sm font-normal text-[#6B7A72]">/ 2,000 名</span>
-              </p>
+      <!-- カレンダータブ -->
+      <div id="viewCalendar" class="space-y-3">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <button id="prevMonthBtn" type="button" class="w-9 h-9 rounded-xl border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50">‹</button>
+            <div class="text-center">
+              <h2 id="calendarTitle" class="text-base font-bold text-slate-900"></h2>
+              <p class="text-[11px] text-slate-500">あなたの今月合計：<strong id="myMonthTotal" class="text-brand-600 tabular-nums">0</strong>名（年間 <span id="myYearTotal" class="tabular-nums">0</span>名）</p>
             </div>
-            <span id="statAnnualPercent" class="text-lg font-bold text-sage">0.0%</span>
+            <button id="nextMonthBtn" type="button" class="w-9 h-9 rounded-xl border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50">›</button>
           </div>
-          <div class="w-full h-3 rounded-full bg-[#EEF2EF] overflow-hidden">
-            <div id="statProgressBar" class="h-full rounded-full bg-gradient-to-r from-[#5C7C6B] to-[#C5A059] transition-all duration-500" style="width: 0%"></div>
-          </div>
-          <div class="flex justify-between text-xs text-[#6B7A72] mt-2">
-            <span>残り <strong id="statRemaining" class="text-[#2D3732]">2,000</strong> 名</span>
-            <span>目標ペース：約 <strong id="statDailyPace" class="text-[#2D3732]">-</strong> 名/日</span>
-          </div>
-        </div>
 
-        <div class="bg-gold-light/60 rounded-2xl border border-gold p-4 shadow-sm flex flex-col justify-center">
-          <p class="text-xs font-medium text-gold">今月の団体合計</p>
-          <p class="text-2xl font-bold text-[#6E541E] mt-1"><span id="statMonthGroup">0</span> <span class="text-sm font-normal">名</span></p>
-          <p id="statMonthLabel" class="text-[11px] text-[#8C7036] mt-1">-年-月</p>
-        </div>
-
-        <div class="bg-sage-light/70 rounded-2xl border border-sage p-4 shadow-sm flex flex-col justify-center">
-          <p class="text-xs font-medium text-sage">今月のあなたの記録</p>
-          <p class="text-2xl font-bold text-[#354E40] mt-1"><span id="statMonthMine">0</span> <span class="text-sm font-normal">名</span></p>
-          <p class="text-[11px] text-[#526F5E] mt-1">年間累計：<span id="statYearMine">0</span> 名</p>
-        </div>
-      </section>
-
-      <!-- カレンダー記録画面 -->
-      <section id="calendarSection" class="bg-white rounded-2xl border border-[#E2E8E4] p-4 sm:p-6 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div class="flex items-center gap-2">
-            <button id="prevMonthBtn" type="button" class="w-9 h-9 flex items-center justify-center rounded-lg border border-[#D4DFD8] hover:bg-[#F1F5F2] text-[#526059]" aria-label="前月">&lt;</button>
-            <h2 id="calendarTitle" class="text-base sm:text-lg font-bold text-[#2D3732] min-w-[115px] text-center">2026年 12月</h2>
-            <button id="nextMonthBtn" type="button" class="w-9 h-9 flex items-center justify-center rounded-lg border border-[#D4DFD8] hover:bg-[#F1F5F2] text-[#526059]" aria-label="翌月">&gt;</button>
+          <div class="grid grid-cols-7 text-center text-[11px] font-medium text-slate-400 mb-1.5">
+            <div class="text-red-500">日</div>
+            <div>月</div>
+            <div>火</div>
+            <div>水</div>
+            <div>木</div>
+            <div>金</div>
+            <div class="text-blue-500">土</div>
           </div>
-          <div class="flex items-center gap-3 text-xs text-[#6B7A72]">
-            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-sage-light border border-sage inline-block"></span>自分</span>
-            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-gold-light border border-gold inline-block"></span>団体計</span>
-          </div>
+          <div id="calendarGrid" class="grid grid-cols-7 gap-1"></div>
         </div>
-
-        <div class="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-[#6B7A72] mb-2">
-          <div class="text-red-500">日</div>
-          <div>月</div>
-          <div>火</div>
-          <div>水</div>
-          <div>木</div>
-          <div>金</div>
-          <div class="text-blue-500">土</div>
-        </div>
-        <div id="calendarGrid" class="grid grid-cols-7 gap-1 sm:gap-2"></div>
-      </section>
+        <p class="text-[11px] text-center text-slate-500">日付をタップして人数を入力・修正できます</p>
+      </div>
 
       <!-- みんなの合計タブ -->
-      <section id="groupSection" class="hidden bg-white rounded-2xl border border-[#E2E8E4] p-4 sm:p-6 shadow-sm">
-        <div class="mb-4">
-          <h2 class="text-base sm:text-lg font-bold text-[#2D3732]">みんなの合計（リアルタイム共有）</h2>
-          <p class="text-xs text-[#6B7A72] mt-0.5">メンバーごとの今月実績・年間累計と、グループ全体の合計です。</p>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm text-left border-collapse">
-            <thead>
-              <tr class="border-b border-[#E2E8E4] text-xs text-[#6B7A72] bg-[#F9FAF8]">
-                <th class="py-2.5 px-3 font-semibold">名前</th>
-                <th class="py-2.5 px-3 font-semibold text-right">今月実績</th>
-                <th class="py-2.5 px-3 font-semibold text-right">年間累計</th>
-              </tr>
-            </thead>
-            <tbody id="groupMemberTableBody" class="divide-y divide-[#EEF2EF]"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- 管理者画面タブ（大友悠暉のみ表示） -->
-      <section id="adminSection" class="hidden space-y-4">
-        <div class="bg-white rounded-2xl border border-[#E2E8E4] p-4 sm:p-6 shadow-sm">
-          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div>
-              <h2 class="text-base sm:text-lg font-bold text-[#2D3732]">メンバー別 実践状況（ホスト専用）</h2>
-              <p class="text-xs text-[#6B7A72] mt-0.5">各メンバーの行をタップすると日別履歴が表示されます。</p>
-            </div>
-            <div class="flex gap-2">
-              <button id="exportCsvBtn" type="button" class="px-3.5 py-2 rounded-xl bg-sage text-white text-xs font-semibold hover:opacity-95 transition shadow-sm">
-                CSV出力
-              </button>
-              <button id="resetAllBtn" type="button" class="px-3.5 py-2 rounded-xl border border-red-200 text-red-600 text-xs font-semibold hover:bg-red-50 transition">
-                全データリセット
-              </button>
-            </div>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left border-collapse">
-              <thead>
-                <tr class="border-b border-[#E2E8E4] text-xs text-[#6B7A72] bg-[#F9FAF8]">
-                  <th class="py-2.5 px-3 font-semibold">名前</th>
-                  <th class="py-2.5 px-3 font-semibold text-right">今月実績</th>
-                  <th class="py-2.5 px-3 font-semibold text-right">年間累計</th>
-                  <th class="py-2.5 px-3 font-semibold text-right">記録日数</th>
-                  <th class="py-2.5 px-3 font-semibold">最終記録日</th>
-                </tr>
-              </thead>
-              <tbody id="adminMemberTableBody" class="divide-y divide-[#EEF2EF]"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div id="adminMemberDetailCard" class="hidden bg-white rounded-2xl border border-[#E2E8E4] p-4 sm:p-6 shadow-sm">
+      <div id="viewSummary" class="hidden space-y-3">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
           <div class="flex items-center justify-between mb-3">
-            <h3 id="adminDetailTitle" class="text-base font-bold text-[#2D3732]">日別履歴</h3>
-            <button id="closeAdminDetailBtn" type="button" class="text-xs text-[#6B7A72] hover:text-[#2D3732]">閉じる</button>
+            <h2 class="text-sm font-bold text-slate-900">武蔵小杉隊 メンバー別集計</h2>
+            <span id="summaryMonthLabel" class="text-xs text-slate-500"></span>
           </div>
-          <div id="adminDetailList" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 text-sm"></div>
+          <div id="memberSummaryList" class="divide-y divide-slate-100"></div>
         </div>
-      </section>
-    </main>
-  </div>
+      </div>
 
-  <!-- 記録入力・編集モーダル -->
-  <div id="recordModal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[1px] z-40 flex items-center justify-center p-4">
-    <div class="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-[#E2E8E4] p-6">
-      <div class="flex items-center justify-between mb-3">
-        <h3 id="modalDateTitle" class="text-lg font-bold text-[#2D3732]">2026-12-27</h3>
-        <button id="closeModalBtn" type="button" class="w-8 h-8 flex items-center justify-center text-[#6B7A72] hover:text-[#2D3732] text-xl leading-none">&times;</button>
+      <!-- 管理者画面タブ -->
+      <div id="viewAdmin" class="hidden space-y-3">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <h2 class="text-sm font-bold text-slate-900">管理者メニュー（大友悠暉）</h2>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="exportCsvBtn" type="button" class="py-2.5 px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700">
+              CSV出力
+            </button>
+            <button id="resetAllBtn" type="button" class="py-2.5 px-3 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-bold text-red-600">
+              全データリセット
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <h3 class="text-xs font-bold text-slate-700 mb-2">登録メンバー一覧</h3>
+          <div id="adminUserList" class="divide-y divide-slate-100 text-xs"></div>
+        </div>
       </div>
-      <div class="mb-4 p-3 rounded-xl bg-gold-light/50 border border-gold text-xs text-[#6E541E] space-y-2">
-        <div>この日の団体合計：<strong id="modalGroupTotal">0</strong> 名</div>
-        <div id="modalMemberBreakdown" class="flex flex-wrap gap-1.5"></div>
-      </div>
-      <div id="recordModalError" class="hidden mb-3 p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs"></div>
-      <form id="recordForm" class="space-y-4" novalidate>
+
+    </section>
+  </main>
+
+  <!-- 記録入力モーダル -->
+  <div id="recordModal" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
         <div>
-          <label for="recordCountInput" class="block text-xs font-medium text-[#526059] mb-1">あなたの実践人数（名）</label>
-          <input id="recordCountInput" type="text" inputmode="numeric" placeholder="0"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-[#D4DFD8] text-lg font-semibold text-center focus:outline-none focus:ring-2 focus:ring-[#5C7C6B]/40 focus:border-[#5C7C6B]" />
+          <p class="text-[11px] font-medium text-slate-500">手かざし人数の記録</p>
+          <h3 id="modalDateTitle" class="text-base font-bold text-slate-900"></h3>
         </div>
-        <div class="flex gap-2">
-          <button id="deleteRecordBtn" type="button" class="hidden px-4 py-2.5 rounded-xl border border-red-200 text-red-600 text-sm font-medium hover:bg-red-50 transition">
-            削除
-          </button>
-          <button id="saveRecordBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-sage text-white text-sm font-semibold hover:opacity-95 transition">
-            保存する
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
+        <button id="closeModalBtn" type="button" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-lg">&times;</button>
+      </div>
 
-  <!-- 全データリセット確認モーダル（confirm()不使用） -->
-  <div id="resetConfirmModal" class="hidden fixed inset-0 bg-black/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
-    <div class="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-[#E2E8E4] p-6 space-y-4">
-      <h3 class="text-base font-bold text-[#2D3732]">全データリセットの確認</h3>
-      <p class="text-xs text-[#6B7A72] leading-relaxed">本当にすべての記録データをリセット（0名）しますか？この操作は取り消せません。</p>
+      <div>
+        <label for="recordCountInput" class="block text-xs font-medium text-slate-700 mb-1">実践した人数</label>
+        <input id="recordCountInput" type="text" inputmode="numeric" placeholder="例：3"
+          class="w-full px-4 py-3 rounded-xl border border-slate-300 text-lg font-bold text-center tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
+        <p class="text-[11px] text-slate-400 mt-1 text-center">※0を入力して保存すると、その日の記録を削除します</p>
+        <p id="modalError" class="hidden mt-2 text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-1.5 text-center"></p>
+      </div>
+
       <div class="flex gap-2">
-        <button id="cancelResetBtn" type="button" class="flex-1 py-2.5 rounded-xl border border-[#D4DFD8] text-sm font-medium text-[#526059] hover:bg-[#F1F5F2] transition">キャンセル</button>
-        <button id="confirmResetBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition">リセットする</button>
+        <button id="deleteRecordBtn" type="button" class="hidden px-4 py-3 rounded-xl border border-red-200 text-red-600 text-sm font-bold bg-red-50">
+          削除
+        </button>
+        <button id="saveRecordBtn" type="button" class="flex-1 py-3 rounded-xl bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white text-sm font-bold shadow-sm">
+          保存する
+        </button>
       </div>
     </div>
   </div>
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import {
-      getFirestore,
-      doc,
-      setDoc,
-      deleteDoc,
-      collection,
-      onSnapshot,
-      getDocs,
-      serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+  <!-- Firebase SDK (compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
-    const $ = (id) => document.getElementById(id);
-
-    // グローバルエラーバナー制御（スマホ・F12不要）
-    function showGlobalError(msg) {
-      $("globalErrorText").textContent = msg;
-      $("globalErrorBanner").classList.remove("hidden");
-    }
-
-    $("closeGlobalErrorBtn").addEventListener("click", () => {
-      $("globalErrorBanner").classList.add("hidden");
-    });
-
-    window.addEventListener("error", (e) => {
-      showGlobalError(`画面エラー: ${e.message}`);
-    });
-    window.addEventListener("unhandledrejection", (e) => {
-      showGlobalError(`通信・処理エラー: ${e.reason?.message || e.reason}`);
-    });
-
-    // Firebase プロジェクト設定（handlog-e899b）
-    const firebaseConfig = {
-      apiKey: "AIzaSyCq28uSGW1eVl1p4Wa1w-T4A8PgQzkA7kA",
-      authDomain: "handlog-e899b.firebaseapp.com",
-      projectId: "handlog-e899b",
-      storageBucket: "handlog-e899b.firebasestorage.app",
-      messagingSenderId: "784892761240",
-      appId: "1:784892761240:web:221c5bcf67615bdd8faced",
-      measurementId: "G-JZV1NWJDF1"
-    };
-
-    const ADMIN_NAME = "大友悠暉";
-    const ADMIN_PASS = "0131";
+  <script>
+    // ==============================
+    // 設定・定数
+    // ==============================
     const ANNUAL_GOAL = 2000;
+    const ADMIN_NAME = '大友悠暉';
+    const ADMIN_PIN = '0131';
+    const STORAGE_KEY_USER = 'handlog_current_user_v2';
+    const STORAGE_KEY_USERS = 'handlog_users_v2';
+    const STORAGE_KEY_RECORDS = 'handlog_records_v2';
 
-    // 初期組み込みユーザー（大友悠暉：管理者 / テスト：一般メンバー）
-    const BUILTIN_USERS = {
-      "大友悠暉": { name: ADMIN_NAME, password: ADMIN_PASS, role: "admin" },
-      "テスト": { name: "テスト", password: "1234", role: "member" }
+    const firebaseConfig = {
+      projectId: "handlog-e899b"
     };
 
-    const SESSION_KEY = "handlog_mk_session_v5";
-    const LOCAL_USERS_KEY = "handlog_mk_local_users_v5";
-    const LOCAL_RECORDS_KEY = "handlog_mk_local_records_v5";
+    // 初期ユーザー（管理者のみ）
+    const DEFAULT_USERS = {
+      [ADMIN_NAME]: { name: ADMIN_NAME, pin: ADMIN_PIN, isAdmin: true }
+    };
 
-    let app, db;
-    let firestoreReady = false;
-    try {
-      app = initializeApp(firebaseConfig);
-      db = getFirestore(app);
-      firestoreReady = true;
-    } catch (err) {
-      showGlobalError(`Firebase初期化エラー: ${err.message}`);
-    }
-
+    // 状態変数
+    let db = null;
+    let isCloudConnected = false;
+    let authMode = 'login'; // 'login' | 'register'
     let currentUser = null;
-    let isAdmin = false;
-    let usersMap = { ...BUILTIN_USERS };
-    let recordsMap = {};
-    // Firestoreの空データや古いスナップショットで直前の入力が消えるのを防ぐ保護リスト
-    let pendingUpdates = {}; // docId -> { action: 'set'|'delete', data?: object, ts: number }
-
-    // 高速起動のため端末キャッシュを先に読み込み
-    try {
-      const cachedUsers = JSON.parse(localStorage.getItem(LOCAL_USERS_KEY) || "{}");
-      usersMap = { ...BUILTIN_USERS, ...cachedUsers };
-      const cachedRecords = JSON.parse(localStorage.getItem(LOCAL_RECORDS_KEY) || "{}");
-      recordsMap = cachedRecords || {};
-    } catch (_) {}
-
-    const today = new Date();
-    let viewYear = today.getFullYear();
-    let viewMonth = today.getMonth();
+    let usersMap = loadLocal(STORAGE_KEY_USERS, { ...DEFAULT_USERS });
+    let recordsMap = loadLocal(STORAGE_KEY_RECORDS, {}); // { "YYYY-MM-DD_ユーザー名": { date, userName, count, updatedAt } }
+    let pendingUpdates = {}; // 楽観的UI保護用
+    let currentYear = new Date().getFullYear();
+    let currentMonth = new Date().getMonth(); // 0-11
     let selectedDateStr = null;
 
-    // 全角数字を半角数字に変換
+    // ヘルパー：全角数字を半角へ変換
     function toHalfWidthDigits(str) {
-      return (str || "").replace(/[０-９]/g, (s) => String.fromCharCode(s.charCodeAt(0) - 0xFEE0)).trim();
+      return String(str || '').replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0)).trim();
     }
 
-    function pad(n) {
-      return String(n).padStart(2, "0");
-    }
-
-    function formatDate(y, mZeroBased, d) {
-      return `${y}-${pad(mZeroBased + 1)}-${pad(d)}`;
-    }
-
-    function showToast(msg, isError = false) {
-      const el = $("toast");
-      el.textContent = msg;
-      el.className = `fixed bottom-5 right-5 left-5 sm:left-auto z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white transition-all text-center sm:text-left ${
-        isError ? "bg-red-600" : "bg-[#5C7C6B]"
-      }`;
-      el.classList.remove("hidden");
-      setTimeout(() => el.classList.add("hidden"), 2800);
-    }
-
-    function setSyncBadge(status) {
-      const badge = $("syncStatusBadge");
-      if (status === "online") {
-        badge.className = "inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-sage-light text-sage font-medium";
-        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#5C7C6B]"></span>クラウド同期中`;
-      } else if (status === "offline") {
-        badge.className = "inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium";
-        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>端末保存中`;
-      } else {
-        badge.className = "inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-sage-light text-sage font-medium";
-        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#5C7C6B] animate-pulse"></span>接続中`;
+    function loadLocal(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
       }
     }
 
-    function saveLocalCache() {
+    function saveLocal(key, val) {
       try {
-        localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(usersMap));
-        localStorage.setItem(LOCAL_RECORDS_KEY, JSON.stringify(recordsMap));
-      } catch (_) {}
+        localStorage.setItem(key, JSON.stringify(val));
+      } catch (e) {}
     }
 
-    // Firestore リアルタイム購読
-    if (firestoreReady) {
-      onSnapshot(
-        collection(db, "users"),
-        (snap) => {
-          const remoteUsers = {};
-          snap.forEach((d) => {
-            const data = d.data();
-            if (data && data.name) remoteUsers[data.name] = data;
-          });
-          usersMap = { ...usersMap, ...BUILTIN_USERS, ...remoteUsers };
-          saveLocalCache();
-          setSyncBadge("online");
-          if (currentUser) renderAll();
-        },
-        (err) => {
-          setSyncBadge("offline");
-          showGlobalError(`Firestore接続エラー(users): ${err.code || err.message}`);
+    function setSyncStatus(mode, msg) {
+      const badge = document.getElementById('syncBadge');
+      const dot = document.getElementById('syncDot');
+      const text = document.getElementById('syncText');
+      if (mode === 'cloud') {
+        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-100 text-emerald-800';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        text.textContent = msg || 'クラウド同期中';
+      } else {
+        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+        text.textContent = msg || '端末保存中';
+      }
+    }
+
+    function showErrorBanner(msg) {
+      const banner = document.getElementById('errorBanner');
+      const text = document.getElementById('errorBannerText');
+      if (!msg) {
+        banner.classList.add('hidden');
+        return;
+      }
+      text.textContent = msg;
+      banner.classList.remove('hidden');
+    }
+
+    // ==============================
+    // Firebase 初期化とリアルタイム同期
+    // ==============================
+    function initFirebase() {
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(firebaseConfig);
         }
-      );
+        db = firebase.firestore();
 
-      onSnapshot(
-        collection(db, "records"),
-        (snap) => {
-          const remoteRecords = {};
-          snap.forEach((d) => {
-            remoteRecords[d.id] = d.data();
+        // users コレクション監視
+        db.collection('users').onSnapshot(snapshot => {
+          const merged = { ...DEFAULT_USERS };
+          snapshot.forEach(doc => {
+            const data = doc.data();
+            if (data && data.name && data.pin) {
+              merged[data.name] = data;
+            }
           });
+          usersMap = merged;
+          saveLocal(STORAGE_KEY_USERS, usersMap);
+          isCloudConnected = true;
+          setSyncStatus('cloud', 'クラウド同期中');
+          showErrorBanner('');
+          renderAll();
+        }, err => {
+          console.error('users sync error:', err);
+          setSyncStatus('local', '端末保存中');
+          showErrorBanner('Firestore接続エラー: ' + (err.code || err.message));
+        });
 
-          // マージ処理：ローカルキャッシュと pendingUpdates を優先して空データ上書きを防止
-          const merged = { ...recordsMap, ...remoteRecords };
-          const now = Date.now();
-          Object.keys(pendingUpdates).forEach((docId) => {
-            const p = pendingUpdates[docId];
-            if (p.action === "delete") {
-              delete merged[docId];
-              if (!remoteRecords[docId] || now - p.ts > 10000) {
-                delete pendingUpdates[docId];
-              }
-            } else if (p.action === "set") {
-              merged[docId] = p.data;
-              if (remoteRecords[docId] && Number(remoteRecords[docId].count) === Number(p.data.count)) {
-                delete pendingUpdates[docId];
-              } else if (now - p.ts > 15000) {
-                delete pendingUpdates[docId];
-              }
+        // records コレクション監視（pendingUpdates 保護マージ）
+        db.collection('records').onSnapshot(snapshot => {
+          const cloudRecords = {};
+          snapshot.forEach(doc => {
+            const data = doc.data();
+            if (data && data.date && data.userName && Number(data.count) > 0) {
+              cloudRecords[doc.id] = {
+                date: data.date,
+                userName: data.userName,
+                count: Number(data.count),
+                updatedAt: data.updatedAt || 0
+              };
             }
           });
 
-          recordsMap = merged;
-          saveLocalCache();
-          setSyncBadge("online");
-          if (currentUser) renderAll();
-        },
-        (err) => {
-          setSyncBadge("offline");
-          showGlobalError(`Firestore接続エラー(records): ${err.code || err.message}`);
-        }
-      );
+          const nextRecords = { ...cloudRecords };
+          const now = Date.now();
+          Object.keys(pendingUpdates).forEach(docId => {
+            const pending = pendingUpdates[docId];
+            if (now - pending.ts < 8000) {
+              if (pending.deleted) {
+                delete nextRecords[docId];
+              } else {
+                nextRecords[docId] = pending.data;
+              }
+            } else {
+              delete pendingUpdates[docId];
+            }
+          });
+
+          recordsMap = nextRecords;
+          saveLocal(STORAGE_KEY_RECORDS, recordsMap);
+          isCloudConnected = true;
+          setSyncStatus('cloud', 'クラウド同期中');
+          showErrorBanner('');
+          renderAll();
+        }, err => {
+          console.error('records sync error:', err);
+          setSyncStatus('local', '端末保存中');
+          showErrorBanner('Firestore接続エラー: ' + (err.code || err.message));
+        });
+      } catch (e) {
+        console.error('Firebase init failed:', e);
+        setSyncStatus('local', '端末保存中');
+      }
     }
 
-    // テストアカウント自動入力
-    $("fillTestBtn").addEventListener("click", () => {
-      $("loginName").value = "テスト";
-      $("loginPassword").value = "1234";
-      $("authError").classList.add("hidden");
-    });
+    // ==============================
+    // 認証まわり
+    // ==============================
+    function switchAuthMode(mode) {
+      authMode = mode;
+      const tabLogin = document.getElementById('tabLogin');
+      const tabRegister = document.getElementById('tabRegister');
+      const submitBtn = document.getElementById('authSubmitBtn');
+      const errEl = document.getElementById('authError');
+      errEl.classList.add('hidden');
 
-    // 認証タブ切り替え
-    $("tabLogin").addEventListener("click", () => {
-      $("tabLogin").classList.add("bg-white", "text-[#2D3732]", "shadow-sm");
-      $("tabLogin").classList.remove("text-[#6B7A72]");
-      $("tabRegister").classList.remove("bg-white", "text-[#2D3732]", "shadow-sm");
-      $("tabRegister").classList.add("text-[#6B7A72]");
-      $("loginForm").classList.remove("hidden");
-      $("quickHint").classList.remove("hidden");
-      $("registerForm").classList.add("hidden");
-      $("authError").classList.add("hidden");
-    });
-
-    $("tabRegister").addEventListener("click", () => {
-      $("tabRegister").classList.add("bg-white", "text-[#2D3732]", "shadow-sm");
-      $("tabRegister").classList.remove("text-[#6B7A72]");
-      $("tabLogin").classList.remove("bg-white", "text-[#2D3732]", "shadow-sm");
-      $("tabLogin").classList.add("text-[#6B7A72]");
-      $("registerForm").classList.remove("hidden");
-      $("loginForm").classList.add("hidden");
-      $("quickHint").classList.add("hidden");
-      $("authError").classList.add("hidden");
-    });
+      if (mode === 'login') {
+        tabLogin.className = 'flex-1 py-2 rounded-lg bg-white text-slate-900 shadow-sm transition';
+        tabRegister.className = 'flex-1 py-2 rounded-lg text-slate-500 transition';
+        submitBtn.textContent = 'ログインする';
+      } else {
+        tabRegister.className = 'flex-1 py-2 rounded-lg bg-white text-slate-900 shadow-sm transition';
+        tabLogin.className = 'flex-1 py-2 rounded-lg text-slate-500 transition';
+        submitBtn.textContent = '新規登録してはじめる';
+      }
+    }
 
     function showAuthError(msg) {
-      const el = $("authError");
-      el.textContent = msg;
-      el.classList.remove("hidden");
+      const errEl = document.getElementById('authError');
+      errEl.textContent = msg;
+      errEl.classList.remove('hidden');
     }
 
-    function enterApp(userObj) {
-      currentUser = userObj;
-      isAdmin = userObj.name === ADMIN_NAME;
-      localStorage.setItem(SESSION_KEY, JSON.stringify({ name: userObj.name, role: userObj.role }));
+    async function handleAuthSubmit() {
+      const name = document.getElementById('authName').value.trim();
+      const pin = toHalfWidthDigits(document.getElementById('authPin').value);
 
-      $("authScreen").classList.add("hidden");
-      $("appScreen").classList.remove("hidden");
-      $("currentUserName").textContent = userObj.name;
+      if (!name) return showAuthError('お名前を入力してください。');
+      if (!/^\d{4}$/.test(pin)) return showAuthError('パスワードは半角数字4桁で入力してください。');
 
-      if (isAdmin) {
-        $("currentUserBadge").textContent = "管理者（ホスト）";
-        $("currentUserBadge").className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-gold-light text-gold font-semibold";
-        $("navAdmin").classList.remove("hidden");
+      if (authMode === 'login') {
+        const user = usersMap[name];
+        if (!user) return showAuthError('このお名前は登録されていません。「はじめて登録」から登録してください。');
+        if (String(user.pin) !== pin) return showAuthError('パスワードが一致しません。');
+        loginSuccess(user);
       } else {
-        $("currentUserBadge").textContent = "メンバー";
-        $("currentUserBadge").className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-sage-light text-sage font-medium";
-        $("navAdmin").classList.add("hidden");
-        $("adminSection").classList.add("hidden");
-      }
-      renderAll();
-    }
-
-    // ログイン処理
-    async function handleLogin(e) {
-      if (e) e.preventDefault();
-      $("authError").classList.add("hidden");
-      const name = $("loginName").value.trim();
-      const pass = toHalfWidthDigits($("loginPassword").value);
-
-      if (!name) return showAuthError("お名前を入力してください。");
-      if (!/^[0-9]{4}$/.test(pass)) return showAuthError("パスワードは半角数字4桁で入力してください。");
-
-      if (name === ADMIN_NAME) {
-        if (pass !== ADMIN_PASS) return showAuthError("管理者のパスワードが違います。");
-        return enterApp({ name: ADMIN_NAME, role: "admin" });
-      }
-
-      const target = usersMap[name];
-      if (!target) {
-        return showAuthError(`「${name}」さんは登録されていません。「メンバー新規登録」タブから登録してください。`);
-      }
-      if (String(target.password) !== pass) {
-        return showAuthError("パスワードが違います。");
-      }
-      enterApp({ name: target.name, role: target.role || "member" });
-    }
-
-    $("loginForm").addEventListener("submit", handleLogin);
-
-    // 新規メンバー登録処理
-    async function handleRegister(e) {
-      if (e) e.preventDefault();
-      $("authError").classList.add("hidden");
-      const name = $("regName").value.trim();
-      const pass = toHalfWidthDigits($("regPassword").value);
-
-      if (!name) return showAuthError("お名前を入力してください。");
-      if (name === ADMIN_NAME) return showAuthError("管理者のお名前では新規登録できません。ログインしてください。");
-      if (!/^[0-9]{4}$/.test(pass)) return showAuthError("パスワードは半角数字4桁（例：1234）で入力してください。");
-      if (usersMap[name]) return showAuthError(`「${name}」さんは既に登録されています。「ログイン」タブからお入りください。`);
-
-      const btn = $("registerSubmitBtn");
-      btn.textContent = "登録中...";
-      btn.disabled = true;
-
-      const newUser = { name, password: pass, role: "member", createdAt: new Date().toISOString() };
-      usersMap[name] = newUser;
-      saveLocalCache();
-
-      if (firestoreReady) {
-        try {
-          await Promise.race([
-            setDoc(doc(db, "users", name), { ...newUser, updatedAt: serverTimestamp() }),
-            new Promise((_, rej) => setTimeout(() => rej(new Error("タイムアウト（端末に保存しました）")), 4000))
-          ]);
-        } catch (err) {
-          showGlobalError(`クラウド同期の遅延・エラー: ${err.message}`);
-        }
-      }
-
-      btn.textContent = "メンバー登録して始める";
-      btn.disabled = false;
-      showToast(`「${name}」さんの登録が完了しました！`);
-      enterApp({ name, role: "member" });
-    }
-
-    $("registerForm").addEventListener("submit", handleRegister);
-
-    $("logoutBtn").addEventListener("click", () => {
-      localStorage.removeItem(SESSION_KEY);
-      currentUser = null;
-      isAdmin = false;
-      $("appScreen").classList.add("hidden");
-      $("authScreen").classList.remove("hidden");
-      $("loginPassword").value = "";
-      $("authError").classList.add("hidden");
-    });
-
-    // タブ切り替え
-    function switchTab(tab) {
-      $("calendarSection").classList.add("hidden");
-      $("groupSection").classList.add("hidden");
-      $("adminSection").classList.add("hidden");
-
-      [$("navCalendar"), $("navGroup"), $("navAdmin")].forEach((b) => {
-        b.classList.remove("border-[#5C7C6B]", "text-[#5C7C6B]");
-        b.classList.add("border-transparent", "text-[#6B7A72]");
-      });
-
-      if (tab === "calendar") {
-        $("calendarSection").classList.remove("hidden");
-        $("navCalendar").classList.add("border-[#5C7C6B]", "text-[#5C7C6B]");
-        $("navCalendar").classList.remove("border-transparent", "text-[#6B7A72]");
-      } else if (tab === "group") {
-        $("groupSection").classList.remove("hidden");
-        $("navGroup").classList.add("border-[#5C7C6B]", "text-[#5C7C6B]");
-        $("navGroup").classList.remove("border-transparent", "text-[#6B7A72]");
-      } else if (tab === "admin" && isAdmin) {
-        $("adminSection").classList.remove("hidden");
-        $("navAdmin").classList.add("border-[#5C7C6B]", "text-[#5C7C6B]");
-        $("navAdmin").classList.remove("border-transparent", "text-[#6B7A72]");
-      }
-      renderAll();
-    }
-
-    $("navCalendar").addEventListener("click", () => switchTab("calendar"));
-    $("navGroup").addEventListener("click", () => switchTab("group"));
-    $("navAdmin").addEventListener("click", () => switchTab("admin"));
-
-    $("prevMonthBtn").addEventListener("click", () => {
-      viewMonth--;
-      if (viewMonth < 0) { viewMonth = 11; viewYear--; }
-      renderAll();
-    });
-    $("nextMonthBtn").addEventListener("click", () => {
-      viewMonth++;
-      if (viewMonth > 11) { viewMonth = 0; viewYear++; }
-      renderAll();
-    });
-
-    // 記録モーダル
-    function openModal(dateStr) {
-      selectedDateStr = dateStr;
-      $("modalDateTitle").textContent = dateStr;
-      const dayRecs = Object.values(recordsMap).filter((r) => r.date === dateStr && (Number(r.count) || 0) > 0);
-      const groupSum = dayRecs.reduce((s, r) => s + (Number(r.count) || 0), 0);
-      $("modalGroupTotal").textContent = groupSum;
-
-      const breakdown = $("modalMemberBreakdown");
-      breakdown.innerHTML = "";
-      dayRecs.forEach((r) => {
-        const chip = document.createElement("span");
-        chip.className = "px-2 py-0.5 rounded-full bg-white border border-gold text-[11px] font-medium text-[#6E541E]";
-        chip.textContent = `${r.userName || r.userId}: ${r.count}名`;
-        breakdown.appendChild(chip);
-      });
-
-      const docId = `${currentUser.name}_${dateStr}`;
-      const myRec = recordsMap[docId];
-      $("recordCountInput").value = myRec ? myRec.count : "";
-      $("recordModalError").classList.add("hidden");
-      $("deleteRecordBtn").classList.toggle("hidden", !myRec);
-      $("recordModal").classList.remove("hidden");
-      setTimeout(() => $("recordCountInput").focus(), 50);
-    }
-
-    function closeModal() {
-      $("recordModal").classList.add("hidden");
-      $("recordModalError").classList.add("hidden");
-      selectedDateStr = null;
-    }
-
-    $("closeModalBtn").addEventListener("click", closeModal);
-    $("recordModal").addEventListener("click", (e) => {
-      if (e.target === $("recordModal")) closeModal();
-    });
-
-    // 記録保存処理（buttonのclickイベントおよびEnterキーから直接実行）
-    async function saveRecord() {
-      if (!selectedDateStr || !currentUser) return;
-      const errEl = $("recordModalError");
-      errEl.classList.add("hidden");
-
-      const raw = toHalfWidthDigits($("recordCountInput").value);
-      if (raw === "" || !/^[0-9]+$/.test(raw)) {
-        errEl.textContent = "0以上の数字（半角または全角）を入力してください。";
-        errEl.classList.remove("hidden");
-        return;
-      }
-      const val = parseInt(raw, 10);
-      if (isNaN(val) || val < 0 || val > 999) {
-        errEl.textContent = "0〜999の間の数字を入力してください。";
-        errEl.classList.remove("hidden");
-        return;
-      }
-
-      const docId = `${currentUser.name}_${selectedDateStr}`;
-      const recordData = {
-        userId: currentUser.name,
-        userName: currentUser.name,
-        date: selectedDateStr,
-        count: val
-      };
-
-      // 1. 即座にメモリ・保護リスト・端末キャッシュを更新して再描画
-      if (val === 0) {
-        delete recordsMap[docId];
-        pendingUpdates[docId] = { action: "delete", ts: Date.now() };
-      } else {
-        recordsMap[docId] = recordData;
-        pendingUpdates[docId] = { action: "set", data: recordData, ts: Date.now() };
-      }
-      saveLocalCache();
-      renderAll();
-      closeModal();
-      showToast(val === 0 ? "記録を削除しました" : `${selectedDateStr} の記録（${val}名）を保存しました`);
-
-      // 2. 裏側で Firestore へ非同期保存
-      if (firestoreReady) {
-        try {
-          if (val === 0) {
-            await deleteDoc(doc(db, "records", docId));
-          } else {
-            await setDoc(doc(db, "records", docId), {
-              ...recordData,
-              updatedAt: serverTimestamp()
-            });
+        if (usersMap[name]) return showAuthError('このお名前はすでに登録されています。「ログイン」タブをお使いください。');
+        const newUser = { name, pin, isAdmin: false, createdAt: Date.now() };
+        usersMap[name] = newUser;
+        saveLocal(STORAGE_KEY_USERS, usersMap);
+        if (db) {
+          try {
+            await db.collection('users').doc(name).set(newUser);
+          } catch (e) {
+            console.error('user save error:', e);
+            showErrorBanner('メンバー登録のクラウド保存に失敗しました: ' + (e.code || e.message));
           }
-        } catch (err) {
-          showGlobalError(`クラウド保存エラー: ${err.code || err.message}`);
         }
+        loginSuccess(newUser);
       }
     }
 
-    $("saveRecordBtn").addEventListener("click", saveRecord);
-    $("recordCountInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        saveRecord();
-      }
-    });
-    $("recordForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      saveRecord();
-    });
-
-    $("deleteRecordBtn").addEventListener("click", async () => {
-      if (!selectedDateStr || !currentUser) return;
-      const docId = `${currentUser.name}_${selectedDateStr}`;
-      delete recordsMap[docId];
-      pendingUpdates[docId] = { action: "delete", ts: Date.now() };
-      saveLocalCache();
+    function loginSuccess(user) {
+      currentUser = user;
+      saveLocal(STORAGE_KEY_USER, user);
+      document.getElementById('authError').classList.add('hidden');
+      document.getElementById('authSection').classList.add('hidden');
+      document.getElementById('appSection').classList.remove('hidden');
+      document.getElementById('logoutBtn').classList.remove('hidden');
+      document.getElementById('navAdmin').classList.toggle('hidden', !user.isAdmin);
       renderAll();
-      closeModal();
-      showToast("記録を削除しました");
+    }
 
-      if (firestoreReady) {
-        try {
-          await deleteDoc(doc(db, "records", docId));
-        } catch (err) {
-          showGlobalError(`クラウド削除エラー: ${err.code || err.message}`);
+    function handleLogout() {
+      currentUser = null;
+      localStorage.removeItem(STORAGE_KEY_USER);
+      document.getElementById('appSection').classList.add('hidden');
+      document.getElementById('logoutBtn').classList.add('hidden');
+      document.getElementById('authSection').classList.remove('hidden');
+      document.getElementById('authPin').value = '';
+      switchNav('calendar');
+    }
+
+    // ==============================
+    // タブ切り替え
+    // ==============================
+    function switchNav(tab) {
+      const views = {
+        calendar: document.getElementById('viewCalendar'),
+        summary: document.getElementById('viewSummary'),
+        admin: document.getElementById('viewAdmin')
+      };
+      const btns = {
+        calendar: document.getElementById('navCalendar'),
+        summary: document.getElementById('navSummary'),
+        admin: document.getElementById('navAdmin')
+      };
+      Object.keys(views).forEach(k => {
+        if (k === tab) {
+          views[k].classList.remove('hidden');
+          btns[k].className = 'py-2 rounded-lg bg-white text-slate-900 shadow-sm';
+        } else {
+          views[k].classList.add('hidden');
+          btns[k].className = (k === 'admin' && (!currentUser || !currentUser.isAdmin))
+            ? 'hidden py-2 rounded-lg text-slate-600'
+            : 'py-2 rounded-lg text-slate-600';
         }
-      }
-    });
+      });
+    }
 
-    // 全体再描画
+    // ==============================
+    // 描画処理
+    // ==============================
+    function formatMonthKey(year, monthIdx) {
+      return `${year}-${String(monthIdx + 1).padStart(2, '0')}`;
+    }
+
     function renderAll() {
       if (!currentUser) return;
-      const recordsList = Object.values(recordsMap);
-      const monthPrefix = `${viewYear}-${pad(viewMonth + 1)}`;
-      const yearPrefix = `${viewYear}-`;
+      renderStats();
+      renderCalendar();
+      renderSummary();
+      if (currentUser.isAdmin) renderAdmin();
+    }
 
-      $("calendarTitle").textContent = `${viewYear}年 ${viewMonth + 1}月`;
-      $("statMonthLabel").textContent = `${viewYear}年${viewMonth + 1}月`;
+    function renderStats() {
+      const yearStr = String(currentYear);
+      const monthKey = formatMonthKey(currentYear, currentMonth);
 
-      let annualTotal = 0, monthGroup = 0, monthMine = 0, yearMine = 0;
-      recordsList.forEach((r) => {
-        const c = Number(r.count) || 0;
-        if (r.date && r.date.startsWith(yearPrefix)) {
-          annualTotal += c;
-          if ((r.userName || r.userId) === currentUser.name) yearMine += c;
+      let teamYear = 0;
+      let teamMonth = 0;
+      let myYear = 0;
+      let myMonth = 0;
+
+      Object.values(recordsMap).forEach(rec => {
+        const cnt = Number(rec.count) || 0;
+        if (rec.date && rec.date.startsWith(yearStr)) {
+          teamYear += cnt;
+          if (rec.userName === currentUser.name) myYear += cnt;
         }
-        if (r.date && r.date.startsWith(monthPrefix)) {
-          monthGroup += c;
-          if ((r.userName || r.userId) === currentUser.name) monthMine += c;
+        if (rec.date && rec.date.startsWith(monthKey)) {
+          teamMonth += cnt;
+          if (rec.userName === currentUser.name) myMonth += cnt;
         }
       });
 
-      const pct = Math.min(100, (annualTotal / ANNUAL_GOAL) * 100);
-      const remaining = Math.max(0, ANNUAL_GOAL - annualTotal);
-
-      $("statAnnualTotal").textContent = annualTotal.toLocaleString();
-      $("statAnnualPercent").textContent = `${pct.toFixed(1)}%`;
-      $("statProgressBar").style.width = `${pct}%`;
-      $("statRemaining").textContent = remaining.toLocaleString();
-      $("statMonthGroup").textContent = monthGroup.toLocaleString();
-      $("statMonthMine").textContent = monthMine.toLocaleString();
-      $("statYearMine").textContent = yearMine.toLocaleString();
-
-      const endOfYear = new Date(viewYear, 11, 31);
-      const nowForPace = viewYear === today.getFullYear() ? today : new Date(viewYear, 0, 1);
-      const diffDays = Math.max(1, Math.ceil((endOfYear - nowForPace) / (1000 * 60 * 60 * 24)) + 1);
-      $("statDailyPace").textContent = (remaining / diffDays).toFixed(1);
-
-      renderCalendar(recordsList);
-      renderGroupTable(recordsList, monthPrefix, yearPrefix);
-      if (isAdmin) renderAdminTable(recordsList, monthPrefix, yearPrefix);
+      const pct = Math.min(100, (teamYear / ANNUAL_GOAL) * 100);
+      document.getElementById('teamYearTotal').textContent = teamYear.toLocaleString();
+      document.getElementById('teamMonthTotal').textContent = teamMonth.toLocaleString();
+      document.getElementById('teamYearPercent').textContent = `${pct.toFixed(1)}%`;
+      document.getElementById('teamProgressBar').style.width = `${pct}%`;
+      document.getElementById('myMonthTotal').textContent = myMonth.toLocaleString();
+      document.getElementById('myYearTotal').textContent = myYear.toLocaleString();
     }
 
-    function renderCalendar(recordsList) {
-      const grid = $("calendarGrid");
-      grid.innerHTML = "";
-      const firstDay = new Date(viewYear, viewMonth, 1).getDay();
-      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    function renderCalendar() {
+      document.getElementById('calendarTitle').textContent = `${currentYear}年 ${currentMonth + 1}月`;
+      const grid = document.getElementById('calendarGrid');
+      grid.innerHTML = '';
+
+      const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+      const today = new Date();
+      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
       for (let i = 0; i < firstDay; i++) {
-        const empty = document.createElement("div");
-        empty.className = "min-h-[60px] sm:min-h-[76px]";
-        grid.appendChild(empty);
+        const blank = document.createElement('div');
+        grid.appendChild(blank);
       }
 
       for (let d = 1; d <= daysInMonth; d++) {
-        const dateStr = formatDate(viewYear, viewMonth, d);
-        const dow = (firstDay + d - 1) % 7;
-        const isToday = viewYear === today.getFullYear() && viewMonth === today.getMonth() && d === today.getDate();
+        const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const docId = `${dateStr}_${currentUser.name}`;
+        const myRec = recordsMap[docId];
+        const count = myRec ? Number(myRec.count) : 0;
+        const isToday = dateStr === todayStr;
 
-        const dayRecs = recordsList.filter((r) => r.date === dateStr);
-        const groupSum = dayRecs.reduce((s, r) => s + (Number(r.count) || 0), 0);
-        const myRec = dayRecs.find((r) => (r.userName || r.userId) === currentUser.name);
-        const myCount = myRec ? Number(myRec.count) || 0 : 0;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `aspect-square rounded-xl border flex flex-col items-center justify-center p-1 transition active:scale-95 ${
+          count > 0
+            ? 'bg-brand-50 border-brand-200 text-brand-700'
+            : 'bg-white border-slate-100 text-slate-700 hover:bg-slate-50'
+        } ${isToday ? 'ring-2 ring-brand-500 ring-offset-1' : ''}`;
 
-        const cell = document.createElement("button");
-        cell.type = "button";
-        cell.className = `min-h-[60px] sm:min-h-[76px] rounded-xl border p-1.5 flex flex-col justify-between text-left transition hover:border-[#5C7C6B] ${
-          isToday ? "border-[#5C7C6B] ring-1 ring-[#5C7C6B]/30 bg-[#F4F8F5]" : "border-[#E6ECE8] bg-white"
-        }`;
-
-        const numColor = dow === 0 ? "text-red-500" : dow === 6 ? "text-blue-500" : "text-[#2D3732]";
-        let html = `<div class="text-xs font-semibold ${numColor}">${d}</div><div class="space-y-0.5 w-full">`;
-        if (myCount > 0) html += `<div class="text-[10px] sm:text-xs font-semibold px-1 py-0.5 rounded bg-sage-light text-sage truncate">自 ${myCount}</div>`;
-        if (groupSum > 0) html += `<div class="text-[10px] sm:text-xs font-medium px-1 py-0.5 rounded bg-gold-light text-gold truncate">計 ${groupSum}</div>`;
-        html += `</div>`;
-        cell.innerHTML = html;
-        cell.addEventListener("click", () => openModal(dateStr));
-        grid.appendChild(cell);
+        btn.innerHTML = `
+          <span class="text-[11px] font-medium leading-none">${d}</span>
+          <span class="text-xs font-extrabold leading-tight mt-1 tabular-nums ${count > 0 ? 'text-brand-700' : 'text-transparent'}">${count > 0 ? count : '0'}</span>
+        `;
+        btn.addEventListener('click', () => openRecordModal(dateStr));
+        grid.appendChild(btn);
       }
     }
 
-    function computeMemberRows(recordsList, monthPrefix, yearPrefix) {
-      const names = new Set(Object.keys(usersMap));
-      recordsList.forEach((r) => names.add(r.userName || r.userId));
-      return Array.from(names).map((name) => {
-        const recs = recordsList.filter((r) => (r.userName || r.userId) === name && (Number(r.count) || 0) > 0);
-        const monthSum = recs.filter((r) => r.date && r.date.startsWith(monthPrefix)).reduce((s, r) => s + (Number(r.count) || 0), 0);
-        const yearSum = recs.filter((r) => r.date && r.date.startsWith(yearPrefix)).reduce((s, r) => s + (Number(r.count) || 0), 0);
-        const sortedDates = recs.map((r) => r.date).filter(Boolean).sort();
-        return {
-          name,
-          monthSum,
-          yearSum,
-          days: recs.length,
-          lastDate: sortedDates.length ? sortedDates[sortedDates.length - 1] : "-",
-          records: recs
-        };
-      }).sort((a, b) => b.yearSum - a.yearSum || a.name.localeCompare(b.name, "ja"));
+    function renderSummary() {
+      const monthKey = formatMonthKey(currentYear, currentMonth);
+      const yearStr = String(currentYear);
+      document.getElementById('summaryMonthLabel').textContent = `${currentYear}年${currentMonth + 1}月`;
+
+      const totals = {};
+      Object.keys(usersMap).forEach(name => {
+        totals[name] = { name, month: 0, year: 0 };
+      });
+
+      Object.values(recordsMap).forEach(rec => {
+        if (!totals[rec.userName]) totals[rec.userName] = { name: rec.userName, month: 0, year: 0 };
+        const cnt = Number(rec.count) || 0;
+        if (rec.date && rec.date.startsWith(yearStr)) totals[rec.userName].year += cnt;
+        if (rec.date && rec.date.startsWith(monthKey)) totals[rec.userName].month += cnt;
+      });
+
+      const list = Object.values(totals).sort((a, b) => b.year - a.year || b.month - a.month);
+      const container = document.getElementById('memberSummaryList');
+      if (list.length === 0) {
+        container.innerHTML = '<p class="text-xs text-slate-500 py-4 text-center">まだデータがありません</p>';
+        return;
+      }
+
+      container.innerHTML = list.map((m, idx) => `
+        <div class="py-2.5 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="w-5 text-center text-xs font-bold text-slate-400 tabular-nums">${idx + 1}</span>
+            <span class="text-sm font-semibold text-slate-800">${escapeHtml(m.name)}</span>
+          </div>
+          <div class="text-right tabular-nums">
+            <span class="text-sm font-extrabold text-brand-600">${m.month.toLocaleString()}</span><span class="text-[11px] text-slate-500">名 / 月</span>
+            <span class="text-[11px] text-slate-400 ml-2">(年${m.year.toLocaleString()}名)</span>
+          </div>
+        </div>
+      `).join('');
     }
 
-    function renderGroupTable(recordsList, monthPrefix, yearPrefix) {
-      const tbody = $("groupMemberTableBody");
-      tbody.innerHTML = "";
-      const rows = computeMemberRows(recordsList, monthPrefix, yearPrefix);
-      rows.forEach((r) => {
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td class="py-2.5 px-3 font-medium text-[#2D3732]">${r.name}</td>
-          <td class="py-2.5 px-3 text-right font-semibold text-sage">${r.monthSum} 名</td>
-          <td class="py-2.5 px-3 text-right font-semibold text-[#2D3732]">${r.yearSum} 名</td>
+    function renderAdmin() {
+      const container = document.getElementById('adminUserList');
+      const names = Object.keys(usersMap).sort();
+      container.innerHTML = names.map(name => {
+        const u = usersMap[name];
+        return `
+          <div class="py-2 flex items-center justify-between">
+            <div>
+              <span class="font-bold text-slate-800">${escapeHtml(u.name)}</span>
+              ${u.isAdmin ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-brand-50 text-brand-700 text-[10px] font-bold">管理者</span>' : ''}
+            </div>
+            <span class="text-slate-400 font-mono">PIN: ${escapeHtml(String(u.pin))}</span>
+          </div>
         `;
-        tbody.appendChild(tr);
-      });
+      }).join('');
     }
 
-    function renderAdminTable(recordsList, monthPrefix, yearPrefix) {
-      const tbody = $("adminMemberTableBody");
-      tbody.innerHTML = "";
-      const rows = computeMemberRows(recordsList, monthPrefix, yearPrefix);
-      rows.forEach((row) => {
-        const tr = document.createElement("tr");
-        tr.className = "hover:bg-[#F4F8F5] cursor-pointer transition";
-        tr.innerHTML = `
-          <td class="py-2.5 px-3 font-medium text-[#2D3732]">${row.name}</td>
-          <td class="py-2.5 px-3 text-right font-semibold text-sage">${row.monthSum} 名</td>
-          <td class="py-2.5 px-3 text-right font-semibold text-[#2D3732]">${row.yearSum} 名</td>
-          <td class="py-2.5 px-3 text-right text-[#6B7A72]">${row.days} 日</td>
-          <td class="py-2.5 px-3 text-xs text-[#6B7A72]">${row.lastDate}</td>
-        `;
-        tr.addEventListener("click", () => {
-          $("adminDetailTitle").textContent = `${row.name} さんの日別履歴`;
-          const container = $("adminDetailList");
-          container.innerHTML = "";
-          const sorted = [...row.records].sort((a, b) => b.date.localeCompare(a.date));
-          if (!sorted.length) {
-            container.innerHTML = `<p class="text-xs text-[#6B7A72] col-span-full">まだ記録がありません。</p>`;
-          } else {
-            sorted.forEach((r) => {
-              const card = document.createElement("div");
-              card.className = "flex items-center justify-between px-3 py-2 rounded-xl bg-[#F9FAF8] border border-[#E6ECE8]";
-              card.innerHTML = `<span class="text-xs text-[#526059]">${r.date}</span><span class="font-bold text-sage">${r.count}名</span>`;
-              container.appendChild(card);
-            });
-          }
-          $("adminMemberDetailCard").classList.remove("hidden");
-        });
-        tbody.appendChild(tr);
-      });
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
     }
 
-    $("closeAdminDetailBtn").addEventListener("click", () => $("adminMemberDetailCard").classList.add("hidden"));
+    // ==============================
+    // 記録モーダル操作
+    // ==============================
+    function openRecordModal(dateStr) {
+      selectedDateStr = dateStr;
+      const [y, m, d] = dateStr.split('-');
+      document.getElementById('modalDateTitle').textContent = `${Number(y)}年${Number(m)}月${Number(d)}日`;
+      const docId = `${dateStr}_${currentUser.name}`;
+      const existing = recordsMap[docId];
 
-    // CSV出力
-    $("exportCsvBtn").addEventListener("click", () => {
-      if (!isAdmin) return;
-      const sorted = Object.values(recordsMap).sort((a, b) => a.date.localeCompare(b.date));
-      const lines = ["日付,名前,人数"];
-      sorted.forEach((r) => {
-        const name = String(r.userName || r.userId).replace(/"/g, '""');
-        lines.push(`${r.date},"${name}",${r.count}`);
-      });
-      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `Handlog_武蔵小杉隊_${formatDate(today.getFullYear(), today.getMonth(), today.getDate())}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast("CSVをダウンロードしました");
-    });
+      const input = document.getElementById('recordCountInput');
+      input.value = existing ? String(existing.count) : '';
+      document.getElementById('modalError').classList.add('hidden');
+      document.getElementById('deleteRecordBtn').classList.toggle('hidden', !existing);
+      document.getElementById('recordModal').classList.remove('hidden');
+      setTimeout(() => input.focus(), 50);
+    }
 
-    // 全データリセット（カスタム確認モーダル使用）
-    $("resetAllBtn").addEventListener("click", () => {
-      if (!isAdmin) return;
-      $("resetConfirmModal").classList.remove("hidden");
-    });
-    $("cancelResetBtn").addEventListener("click", () => {
-      $("resetConfirmModal").classList.add("hidden");
-    });
-    $("confirmResetBtn").addEventListener("click", async () => {
-      $("resetConfirmModal").classList.add("hidden");
-      recordsMap = {};
-      saveLocalCache();
+    function closeRecordModal() {
+      document.getElementById('recordModal').classList.add('hidden');
+      selectedDateStr = null;
+    }
+
+    function showModalError(msg) {
+      const el = document.getElementById('modalError');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    async function saveRecord() {
+      if (!currentUser || !selectedDateStr) return;
+      const raw = toHalfWidthDigits(document.getElementById('recordCountInput').value);
+      if (raw === '' || !/^\d+$/.test(raw)) {
+        return showModalError('0以上の半角数字を入力してください。');
+      }
+      const count = parseInt(raw, 10);
+      const docId = `${selectedDateStr}_${currentUser.name}`;
+      const now = Date.now();
+
+      if (count === 0) {
+        await deleteRecord();
+        return;
+      }
+
+      const recData = {
+        date: selectedDateStr,
+        userName: currentUser.name,
+        count,
+        updatedAt: now
+      };
+
+      // 楽観的UI更新＋保護登録
+      pendingUpdates[docId] = { ts: now, deleted: false, data: recData };
+      recordsMap[docId] = recData;
+      saveLocal(STORAGE_KEY_RECORDS, recordsMap);
       renderAll();
-      showToast("全記録データをリセットしました");
-      if (firestoreReady) {
+      closeRecordModal();
+
+      if (db) {
         try {
-          const snap = await getDocs(collection(db, "records"));
-          await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
-        } catch (err) {
-          showGlobalError(`クラウド削除エラー: ${err.message}`);
+          await db.collection('records').doc(docId).set(recData);
+        } catch (e) {
+          console.error('record save error:', e);
+          showErrorBanner('クラウド保存に失敗しました: ' + (e.code || e.message));
         }
       }
+    }
+
+    async function deleteRecord() {
+      if (!currentUser || !selectedDateStr) return;
+      const docId = `${selectedDateStr}_${currentUser.name}`;
+      const now = Date.now();
+
+      pendingUpdates[docId] = { ts: now, deleted: true };
+      delete recordsMap[docId];
+      saveLocal(STORAGE_KEY_RECORDS, recordsMap);
+      renderAll();
+      closeRecordModal();
+
+      if (db) {
+        try {
+          await db.collection('records').doc(docId).delete();
+        } catch (e) {
+          console.error('record delete error:', e);
+          showErrorBanner('クラウド削除に失敗しました: ' + (e.code || e.message));
+        }
+      }
+    }
+
+    // ==============================
+    // 管理者機能（CSV出力 / リセット）
+    // ==============================
+    function exportCsv() {
+      const rows = [['日付', '名前', '人数']];
+      Object.values(recordsMap)
+        .sort((a, b) => a.date.localeCompare(b.date) || a.userName.localeCompare(b.userName))
+        .forEach(r => rows.push([r.date, r.userName, r.count]));
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `handlog_musashikosugi_${currentYear}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function resetAllRecords() {
+      if (!confirm('本当に全員の記録データをすべて削除しますか？この操作は元に戻せません。')) return;
+      const keys = Object.keys(recordsMap);
+      recordsMap = {};
+      saveLocal(STORAGE_KEY_RECORDS, recordsMap);
+      renderAll();
+      if (db) {
+        try {
+          const batch = db.batch();
+          keys.forEach(k => batch.delete(db.collection('records').doc(k)));
+          await batch.commit();
+        } catch (e) {
+          console.error('reset error:', e);
+          showErrorBanner('全データリセットに失敗しました: ' + (e.code || e.message));
+        }
+      }
+    }
+
+    // ==============================
+    // イベント登録
+    // ==============================
+    document.getElementById('tabLogin').addEventListener('click', () => switchAuthMode('login'));
+    document.getElementById('tabRegister').addEventListener('click', () => switchAuthMode('register'));
+    document.getElementById('authSubmitBtn').addEventListener('click', handleAuthSubmit);
+    document.getElementById('authPin').addEventListener('keydown', e => { if (e.key === 'Enter') handleAuthSubmit(); });
+    document.getElementById('logoutBtn').addEventListener('click', handleLogout);
+
+    document.getElementById('navCalendar').addEventListener('click', () => switchNav('calendar'));
+    document.getElementById('navSummary').addEventListener('click', () => switchNav('summary'));
+    document.getElementById('navAdmin').addEventListener('click', () => switchNav('admin'));
+
+    document.getElementById('prevMonthBtn').addEventListener('click', () => {
+      currentMonth--;
+      if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+      renderAll();
+    });
+    document.getElementById('nextMonthBtn').addEventListener('click', () => {
+      currentMonth++;
+      if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+      renderAll();
     });
 
-    // セッション自動復元
-    try {
-      const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
-      if (saved && saved.name) enterApp(saved);
-    } catch (_) {}
+    document.getElementById('closeModalBtn').addEventListener('click', closeRecordModal);
+    document.getElementById('saveRecordBtn').addEventListener('click', saveRecord);
+    document.getElementById('deleteRecordBtn').addEventListener('click', deleteRecord);
+    document.getElementById('recordCountInput').addEventListener('keydown', e => { if (e.key === 'Enter') saveRecord(); });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+    document.getElementById('resetAllBtn').addEventListener('click', resetAllRecords);
+
+    // 初期化
+    const savedUser = loadLocal(STORAGE_KEY_USER, null);
+    if (savedUser && savedUser.name) {
+      loginSuccess(savedUser);
+    }
+    initFirebase();
   </script>
 </body>
 </html>
